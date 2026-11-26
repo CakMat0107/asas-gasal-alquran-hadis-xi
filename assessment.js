@@ -14,6 +14,7 @@
     remaining: DEFAULT_DURATION_SECONDS,
     currentQuestionIndex: 0,
     timeExpired: false,
+    submitting: false,
   };
 
   const elements = {
@@ -328,8 +329,8 @@
     return [h, m, s].map(value => String(value).padStart(2, "0")).join(":");
   }
 
-  function submitAnswers() {
-    if (!state.data) return;
+  async function submitAnswers() {
+    if (!state.data || state.submitting) return;
     const firstUnansweredIndex = state.questions.findIndex(question => !questionIsAnswered(question));
     if (firstUnansweredIndex >= 0) {
       showRequiredAlert();
@@ -337,38 +338,43 @@
       return;
     }
 
+    state.submitting = true;
     elements.confirmSubmit.disabled = true;
     elements.confirmSubmit.textContent = "Mengirim...";
-    const form = document.createElement("form");
-    form.method = "POST";
-    form.action = state.data.action;
-    form.target = "gform-submit-frame";
-    form.style.display = "none";
-
-    Object.entries(state.answers).forEach(([key, value]) => {
-      const values = Array.isArray(value) ? value : [value];
-      values.forEach(answer => {
-        if (!answer) return;
-        const input = document.createElement("input");
-        input.name = key.replace("entry_", "entry.");
-        input.value = answer;
-        form.appendChild(input);
+    elements.submitSummary.textContent = "Mengirim jawaban ke Google Form...";
+    const controller = new AbortController();
+    const timeout = window.setTimeout(() => controller.abort(), 30_000);
+    try {
+      const response = await fetch("/api/submit", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ answers: state.answers }),
+        signal: controller.signal,
       });
-    });
-
-    const frame = document.createElement("iframe");
-    frame.name = "gform-submit-frame";
-    frame.style.display = "none";
-    document.body.appendChild(frame);
-    document.body.appendChild(form);
-    frame.addEventListener("load", () => finishSubmission(), { once: true });
-    form.submit();
-
-    setTimeout(() => finishSubmission(), 3500);
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result || result.success !== true) {
+        throw new Error(result && typeof result.error === "string"
+          ? result.error
+          : `Pengiriman gagal (HTTP ${response.status}).`);
+      }
+      finishSubmission();
+    } catch (error) {
+      state.submitting = false;
+      elements.confirmSubmit.disabled = false;
+      elements.confirmSubmit.textContent = "Coba kirim lagi";
+      const message = error.name === "AbortError"
+        ? "Waktu pengiriman habis. Periksa koneksi lalu coba lagi."
+        : error.message || "Jawaban gagal dikirim.";
+      elements.submitSummary.textContent = `${message} Jawaban tetap tersimpan di perangkat ini.`;
+      if (!elements.dialog.open) elements.dialog.showModal();
+    } finally {
+      window.clearTimeout(timeout);
+    }
   }
 
   function finishSubmission() {
     if (!elements.successScreen.classList.contains("hidden")) return;
+    state.submitting = false;
     clearInterval(state.timerId);
     localStorage.removeItem(STORAGE_KEY);
     elements.dialog.close();
@@ -470,8 +476,9 @@
   });
 
   elements.cancelSubmit.addEventListener("click", () => elements.dialog.close());
-  elements.dialog.addEventListener("close", () => {
-    if (elements.dialog.returnValue === "confirm") submitAnswers();
+  elements.confirmSubmit.addEventListener("click", event => {
+    event.preventDefault();
+    submitAnswers();
   });
 
   elements.backButton.addEventListener("click", () => {

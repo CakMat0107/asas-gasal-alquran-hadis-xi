@@ -4,10 +4,10 @@ Aplikasi ujian web statis untuk peserta didik kelas XI. Soal dan respons menggun
 
 ## Jalankan lokal
 
-Jalankan server HTTP dari direktori repository, lalu buka `http://localhost:8000`:
+Untuk menguji pengiriman jawaban secara lokal, gunakan Vercel CLI dari direktori repository:
 
 ```powershell
-python -m http.server 8000
+npx vercel dev
 ```
 
 ## Hosting di Vercel
@@ -16,4 +16,4 @@ Repository ini terhubung ke project Vercel dan branch `main` akan memicu deploym
 
 Ujian menampilkan satu soal per halaman dengan panel navigasi 1-45, status belum/selesai/ragu, dan penyimpanan progres lokal. Semua soal wajib dijawab sebelum respons dapat dikirim.
 
-Jawaban dikirim langsung oleh browser ke Google Forms. Uji satu respons terlebih dahulu untuk memastikan formulir tetap menerima kiriman.
+Endpoint Vercel mengambil metadata sesi Google Forms yang diperlukan, lalu meneruskan jawaban ke form. Jawaban tidak disimpan oleh endpoint; Google Forms tetap menjadi tempat penyimpanan respons dan nilai.
