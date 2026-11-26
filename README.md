@@ -12,6 +12,6 @@ python -m http.server 8000
 
 ## Hosting di Vercel
 
-Impor repository ini dari dashboard Vercel. Tidak perlu build command atau framework preset; gunakan root directory repository.
+Repository ini terhubung ke project Vercel dan branch `main` akan memicu deployment otomatis. Tidak diperlukan build command atau framework preset; gunakan root directory repository.
 
 Jawaban dikirim langsung oleh browser ke Google Forms. Uji satu respons terlebih dahulu untuk memastikan formulir tetap menerima kiriman.
