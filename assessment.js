@@ -3,7 +3,18 @@
 
   const STORAGE_KEY = "examplus-assessment-v1";
   const DEFAULT_DURATION_SECONDS = 90 * 60;
-  const state = { data: null, answers: {}, name: "", klass: "", timerId: null, remaining: DEFAULT_DURATION_SECONDS };
+  const state = {
+    data: null,
+    questions: [],
+    answers: {},
+    doubtfulQuestions: new Set(),
+    name: "",
+    klass: "",
+    timerId: null,
+    remaining: DEFAULT_DURATION_SECONDS,
+    currentQuestionIndex: 0,
+    timeExpired: false,
+  };
 
   const elements = {
     startScreen: document.getElementById("start-screen"),
@@ -15,7 +26,14 @@
     participantSummary: document.getElementById("participant-summary"),
     timer: document.getElementById("timer"),
     progressList: document.getElementById("progress-list"),
-    content: document.getElementById("exam-content"),
+    progressSummary: document.getElementById("progress-summary"),
+    panelTotal: document.getElementById("panel-total"),
+    panelToggle: document.getElementById("panel-toggle"),
+    questionView: document.getElementById("question-view"),
+    requiredAlert: document.getElementById("required-alert"),
+    previousButton: document.getElementById("previous-button"),
+    nextButton: document.getElementById("next-button"),
+    markDoubtButton: document.getElementById("mark-doubt-button"),
     saveButton: document.getElementById("save-button"),
     submitButton: document.getElementById("submit-button"),
     dialog: document.getElementById("submit-dialog"),
@@ -35,19 +53,36 @@
   function loadSavedState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-      if (saved && saved.answers) {
-        state.answers = saved.answers;
-        if (typeof saved.name === "string") elements.name.value = saved.name;
-        if (typeof saved.klass === "string") elements.klass.value = saved.klass;
+      if (!saved || typeof saved !== "object") return;
+      if (saved.answers && typeof saved.answers === "object") state.answers = saved.answers;
+      if (typeof saved.name === "string") elements.name.value = saved.name;
+      if (typeof saved.klass === "string") elements.klass.value = saved.klass;
+      if (Array.isArray(saved.doubtfulQuestions)) {
+        state.doubtfulQuestions = new Set(saved.doubtfulQuestions.map(Number).filter(Number.isInteger));
       }
-    } catch (_) {}
+      if (Number.isFinite(saved.remaining)) {
+        state.remaining = Math.max(0, Math.min(DEFAULT_DURATION_SECONDS, Math.floor(saved.remaining)));
+        state.timeExpired = state.remaining === 0;
+      }
+      if (Number.isInteger(saved.currentQuestionNumber)) {
+        state.currentQuestionIndex = state.questions.findIndex(
+          question => question.number === saved.currentQuestionNumber,
+        );
+        if (state.currentQuestionIndex < 0) state.currentQuestionIndex = 0;
+      }
+    } catch {
+      localStorage.removeItem(STORAGE_KEY);
+    }
   }
 
   function saveProgress(showFeedback) {
+    const currentQuestion = state.questions[state.currentQuestionIndex];
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
       name: elements.name.value.trim(),
       klass: elements.klass.value,
       answers: state.answers,
+      doubtfulQuestions: [...state.doubtfulQuestions],
+      currentQuestionNumber: currentQuestion ? currentQuestion.number : 1,
       remaining: state.remaining,
       startedAt: Date.now(),
     }));
@@ -57,110 +92,233 @@
     }
   }
 
-  function updateAnswer(key, value) {
-    state.answers[key] = value;
+  function getQuestionNumber(section, item) {
+    const source = section.title.match(/^Soal Nomor\s+(\d+)/i) ? section.title : item.title;
+    const match = source.match(/^\s*(?:Soal Nomor\s+)?(\d+)/i);
+    return match ? Number(match[1]) : null;
   }
 
-  function checkboxHtml(item, index) {
-    const key = `entry_${item.entry}`;
-    const selected = Array.isArray(state.answers[key]) ? state.answers[key] : [];
-    return item.options.map((option, optionIndex) => `
-      <label class="option">
-        <input type="checkbox" data-key="${key}" value="${escapeHtml(option)}"
-          ${selected.includes(option) ? "checked" : ""} />
-        <span>${escapeHtml(option)}</span>
-      </label>
-    `).join("");
-  }
-
-  function radioHtml(item) {
-    const key = `entry_${item.entry}`;
-    const selected = state.answers[key] || "";
-    return item.options.map(option => `
-      <label class="option">
-        <input type="radio" name="${key}" data-key="${key}" value="${escapeHtml(option)}"
-          ${selected === option ? "checked" : ""} />
-        <span>${escapeHtml(option)}</span>
-      </label>
-    `).join("");
-  }
-
-  function renderQuestion(item, sectionIndex, questionIndex) {
-    const key = `entry_${item.entry}`;
-    const number = item.title.match(/^(\d+)/);
-    const title = number
-      ? item.title.replace(/^(\d+)/, "<strong>$1.</strong>")
-      : escapeHtml(item.title);
-
-    let control = "";
-    if (item.type === "radio") {
-      control = `<div class="option-grid">${radioHtml(item)}</div>`;
-    } else if (item.type === "checkbox") {
-      control = `<div class="option-grid">${checkboxHtml(item)}</div>`;
-    } else if (item.type === "select") {
-      const selected = state.answers[key] || "";
-      control = `<select data-key="${key}"><option value="">Pilih jawaban</option>${item.options.map(option =>
-        `<option ${selected === option ? "selected" : ""}>${escapeHtml(option)}</option>`).join("")}</select>`;
-    } else if (item.type === "essay") {
-      control = `<textarea data-key="${key}" placeholder="Tuliskan jawaban analisismu...">${escapeHtml(state.answers[key] || "")}</textarea>`;
-    } else if (item.type === "text") {
-      control = `<input type="text" data-key="${key}" value="${escapeHtml(state.answers[key] || "")}" placeholder="Nama lengkap" />`;
-    }
-
-    return `
-      <article class="question" data-section="${sectionIndex}" data-question="${questionIndex}">
-        <p class="question-title">${title}</p>
-        ${control}
-      </article>`;
-  }
-
-  function renderExam() {
-    elements.content.innerHTML = state.data.sections.map((section, sectionIndex) => `
-      <section class="exam-section" id="section-${sectionIndex}" data-section="${sectionIndex}">
-        <h2>${escapeHtml(section.title)}</h2>
-        ${section.items.map((item, questionIndex) => renderQuestion(item, sectionIndex, questionIndex)).join("")}
-      </section>
-    `).join("");
-
-    elements.progressList.innerHTML = state.data.sections.map((section, sectionIndex) => `
-      <button class="progress-item ${sectionIndex === 0 ? "active" : ""}" type="button"
-        data-target="section-${sectionIndex}">${escapeHtml(section.title.replace(/^BAGIAN [IVX]+:\s*/i, ""))}</button>
-    `).join("");
-
-    elements.content.querySelectorAll("[data-key]").forEach(control => {
-      const eventName = control.type === "checkbox" || control.type === "radio" ? "change" : "input";
-      control.addEventListener(eventName, () => {
-        if (control.type === "checkbox") {
-          const key = control.dataset.key;
-          const values = [...elements.content.querySelectorAll(`input[type="checkbox"][data-key="${key}"]:checked`)]
-            .map(input => input.value);
-          updateAnswer(key, values);
-        } else if (control.type === "radio") {
-          if (control.checked) updateAnswer(control.dataset.key, control.value);
-        } else {
-          updateAnswer(control.dataset.key, control.value);
+  function buildQuestions(data) {
+    const questions = [];
+    data.sections.forEach(section => {
+      if (section.title === "IDENTITAS PESERTA DIDIK" || section.items.length === 0) return;
+      if (/^Soal Nomor\s+\d+/i.test(section.title)) {
+        const number = getQuestionNumber(section, section.items[0]);
+        if (number !== null) {
+          questions.push({
+            number,
+            sectionTitle: "BAGIAN III: PILIHAN GANDA KOMPLEKS KATEGORI",
+            title: section.title,
+            items: section.items,
+          });
         }
-        saveProgress(false);
-        updateProgress();
+        return;
+      }
+
+      section.items.forEach(item => {
+        const number = getQuestionNumber(section, item);
+        if (number !== null) {
+          questions.push({
+            number,
+            sectionTitle: section.title,
+            title: item.title,
+            items: [item],
+          });
+        }
       });
     });
 
-    elements.progressList.querySelectorAll("[data-target]").forEach(button => {
+    questions.sort((left, right) => left.number - right.number);
+    if (questions.length !== 45) {
+      throw new Error(`Data soal tidak lengkap: ditemukan ${questions.length} dari 45 soal.`);
+    }
+    return questions;
+  }
+
+  function itemIsAnswered(item) {
+    const value = state.answers[`entry_${item.entry}`];
+    if (Array.isArray(value)) return value.some(answer => String(answer).trim());
+    return Boolean(value && String(value).trim());
+  }
+
+  function questionIsAnswered(question) {
+    return question.items.every(itemIsAnswered);
+  }
+
+  function questionStatus(question) {
+    if (state.doubtfulQuestions.has(question.number)) return "doubtful";
+    return questionIsAnswered(question) ? "answered" : "unanswered";
+  }
+
+  function questionStatusText(question) {
+    const status = questionStatus(question);
+    if (status === "doubtful") return "Ragu";
+    return status === "answered" ? "Selesai" : "Belum";
+  }
+
+  function renderOptions(item) {
+    const key = `entry_${item.entry}`;
+    if (item.type === "radio") {
+      const selected = state.answers[key] || "";
+      return `<div class="option-grid" role="radiogroup" aria-label="${escapeHtml(item.title)}" aria-required="true">
+        ${item.options.map(option => `
+          <label class="option">
+            <input type="radio" name="${key}" data-key="${key}" value="${escapeHtml(option)}"
+              ${selected === option ? "checked" : ""} />
+            <span>${escapeHtml(option)}</span>
+          </label>
+        `).join("")}
+      </div>`;
+    }
+    if (item.type === "checkbox") {
+      const selected = Array.isArray(state.answers[key]) ? state.answers[key] : [];
+      return `<div class="option-grid" role="group" aria-label="${escapeHtml(item.title)}" aria-required="true">
+        ${item.options.map(option => `
+          <label class="option">
+            <input type="checkbox" data-key="${key}" value="${escapeHtml(option)}"
+              ${selected.includes(option) ? "checked" : ""} />
+            <span>${escapeHtml(option)}</span>
+          </label>
+        `).join("")}
+      </div>`;
+    }
+    if (item.type === "select") {
+      const selected = state.answers[key] || "";
+      return `<select data-key="${key}" aria-label="${escapeHtml(item.title)}" required>
+        <option value="">Pilih jawaban</option>
+        ${item.options.map(option => `
+          <option value="${escapeHtml(option)}" ${selected === option ? "selected" : ""}>${escapeHtml(option)}</option>
+        `).join("")}
+      </select>`;
+    }
+    if (item.type === "essay") {
+      return `<textarea data-key="${key}" aria-label="${escapeHtml(item.title)}" required
+        placeholder="Tuliskan jawaban analisismu...">${escapeHtml(state.answers[key] || "")}</textarea>`;
+    }
+    return "";
+  }
+
+  function renderQuestionItem(item) {
+    return `
+      <article class="question-item">
+        <p class="question-title">${escapeHtml(item.title).replace(/\n/g, "<br>")} <span class="required-mark" aria-label="Wajib dijawab">*</span></p>
+        ${renderOptions(item)}
+      </article>`;
+  }
+
+  function renderProgressPanel() {
+    elements.panelTotal.textContent = String(state.questions.length);
+    elements.progressList.innerHTML = state.questions.map(question => `
+      <button class="progress-item" type="button" data-number="${question.number}"
+        aria-label="Soal ${question.number}, ${questionStatusText(question)}">
+        <span>${question.number}</span>
+      </button>
+    `).join("");
+    elements.progressList.querySelectorAll("[data-number]").forEach(button => {
       button.addEventListener("click", () => {
-        document.getElementById(button.dataset.target).scrollIntoView({ behavior: "smooth", block: "start" });
+        const index = state.questions.findIndex(question => question.number === Number(button.dataset.number));
+        goToQuestion(index);
+      });
+    });
+    updateProgress();
+  }
+
+  function renderCurrentQuestion() {
+    const question = state.questions[state.currentQuestionIndex];
+    if (!question) return;
+    const isGroup = question.items.length > 1;
+    elements.questionView.innerHTML = `
+      <article class="exam-card">
+        <div class="question-meta">
+          <span>${escapeHtml(question.sectionTitle.replace(/^BAGIAN [IVX]+:\s*/i, ""))}</span>
+          <strong>SOAL ${question.number} DARI ${state.questions.length}</strong>
+        </div>
+        ${isGroup ? `
+          <h1 class="question-heading">${escapeHtml(question.title)}</h1>
+          <p class="group-instruction">Jawab seluruh pernyataan pada soal ini. Semua jawaban wajib diisi.</p>
+        ` : ""}
+        ${question.items.map(renderQuestionItem).join("")}
+      </article>
+    `;
+
+    elements.previousButton.disabled = state.currentQuestionIndex === 0;
+    elements.nextButton.textContent = state.currentQuestionIndex === state.questions.length - 1
+      ? "Soal terakhir"
+      : "Berikutnya →";
+    const isDoubtful = state.doubtfulQuestions.has(question.number);
+    elements.markDoubtButton.classList.toggle("marked", isDoubtful);
+    elements.markDoubtButton.setAttribute("aria-pressed", String(isDoubtful));
+    elements.markDoubtButton.textContent = isDoubtful ? "Hapus tanda ragu" : "Tandai ragu";
+
+    elements.questionView.querySelectorAll("[data-key]").forEach(control => {
+      const eventName = control.type === "checkbox" || control.type === "radio" || control.tagName === "SELECT"
+        ? "change"
+        : "input";
+      control.addEventListener(eventName, () => {
+        if (control.type === "checkbox") {
+          const key = control.dataset.key;
+          state.answers[key] = [...elements.questionView.querySelectorAll(
+            `input[type="checkbox"][data-key="${key}"]:checked`,
+          )].map(input => input.value);
+        } else if (control.type === "radio") {
+          if (control.checked) state.answers[control.dataset.key] = control.value;
+        } else {
+          state.answers[control.dataset.key] = control.value;
+        }
+        saveProgress(false);
+        updateProgress();
+        updateRequiredAlert();
       });
     });
   }
 
   function updateProgress() {
-    state.data.sections.forEach((section, sectionIndex) => {
-      const completed = section.items.every(item => {
-        const value = state.answers[`entry_${item.entry}`];
-        return Array.isArray(value) ? value.length > 0 : Boolean(value && String(value).trim());
-      });
-      const button = elements.progressList.querySelectorAll(".progress-item")[sectionIndex];
-      if (button) button.classList.toggle("done", completed);
+    let answered = 0;
+    let unanswered = 0;
+    let doubtful = 0;
+    state.questions.forEach((question, index) => {
+      const status = questionStatus(question);
+      if (questionIsAnswered(question)) answered += 1;
+      if (status === "unanswered") unanswered += 1;
+      if (status === "doubtful") doubtful += 1;
+
+      const button = elements.progressList.querySelector(`[data-number="${question.number}"]`);
+      if (button) {
+        button.classList.remove("active", "status-answered", "status-unanswered", "status-doubtful");
+        button.classList.add(`status-${status}`);
+        if (index === state.currentQuestionIndex) button.classList.add("active");
+        button.setAttribute("aria-label", `Soal ${question.number}, ${questionStatusText(question)}`);
+        button.setAttribute("aria-current", index === state.currentQuestionIndex ? "step" : "false");
+      }
     });
+    elements.progressSummary.textContent = `${answered}/${state.questions.length} selesai · ${unanswered} belum · ${doubtful} ragu`;
+  }
+
+  function goToQuestion(index) {
+    if (index < 0 || index >= state.questions.length) return;
+    state.currentQuestionIndex = index;
+    renderCurrentQuestion();
+    updateProgress();
+    saveProgress(false);
+    elements.questionView.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
+
+  function showRequiredAlert() {
+    const unanswered = state.questions.filter(question => !questionIsAnswered(question));
+    if (unanswered.length === 0) {
+      elements.requiredAlert.classList.add("hidden");
+      return;
+    }
+    const message = state.timeExpired
+      ? `Waktu habis. Masih ada ${unanswered.length} soal wajib yang belum dijawab. Lengkapi jawaban untuk mengirim.`
+      : `Masih ada ${unanswered.length} soal wajib yang belum dijawab. Lengkapi semua jawaban sebelum mengirim.`;
+    elements.requiredAlert.textContent = message;
+    elements.requiredAlert.classList.remove("hidden");
+  }
+
+  function updateRequiredAlert() {
+    if (elements.requiredAlert.classList.contains("hidden")) return;
+    showRequiredAlert();
   }
 
   function formatTimer(seconds) {
@@ -170,38 +328,17 @@
     return [h, m, s].map(value => String(value).padStart(2, "0")).join(":");
   }
 
-  function startTimer() {
-    const render = () => {
-      elements.timer.textContent = formatTimer(state.remaining);
-      elements.timer.parentElement.classList.toggle("danger", state.remaining <= 300);
-      if (state.remaining <= 0) {
-        clearInterval(state.timerId);
-        submitAnswers();
-      }
-      state.remaining -= 1;
-    };
-    render();
-    state.timerId = setInterval(render, 1000);
-  }
-
-  function answerCount() {
-    let count = 0;
-    let total = 0;
-    state.data.sections.forEach(section => {
-      section.items.forEach(item => {
-        if (item.entry) total += 1;
-        const value = state.answers[`entry_${item.entry}`];
-        if (Array.isArray(value) ? value.length : Boolean(value && String(value).trim())) count += 1;
-      });
-    });
-    return { count, total };
-  }
-
   function submitAnswers() {
     if (!state.data) return;
+    const firstUnansweredIndex = state.questions.findIndex(question => !questionIsAnswered(question));
+    if (firstUnansweredIndex >= 0) {
+      showRequiredAlert();
+      goToQuestion(firstUnansweredIndex);
+      return;
+    }
+
     elements.confirmSubmit.disabled = true;
     elements.confirmSubmit.textContent = "Mengirim...";
-
     const form = document.createElement("form");
     form.method = "POST";
     form.action = state.data.action;
@@ -231,15 +368,39 @@
   }
 
   function finishSubmission() {
-    if (elements.successScreen.classList.contains("hidden")) {
-      clearInterval(state.timerId);
-      localStorage.removeItem(STORAGE_KEY);
-      elements.dialog.close();
-      elements.examScreen.classList.add("hidden");
-      elements.successScreen.classList.remove("hidden");
-    }
+    if (!elements.successScreen.classList.contains("hidden")) return;
+    clearInterval(state.timerId);
+    localStorage.removeItem(STORAGE_KEY);
+    elements.dialog.close();
+    elements.examScreen.classList.add("hidden");
+    elements.successScreen.classList.remove("hidden");
   }
 
+  function startTimer() {
+    const render = () => {
+      if (state.remaining <= 0) {
+        state.remaining = 0;
+        state.timeExpired = true;
+        clearInterval(state.timerId);
+        elements.timer.textContent = "00:00:00";
+        elements.timer.parentElement.classList.add("danger");
+        saveProgress(false);
+        submitAnswers();
+        return;
+      }
+      elements.timer.textContent = formatTimer(state.remaining);
+      elements.timer.parentElement.classList.toggle("danger", state.remaining <= 300);
+      state.remaining -= 1;
+    };
+    render();
+    state.timerId = setInterval(render, 1000);
+  }
+
+  function answerCount() {
+    return state.questions.reduce((count, question) => count + (questionIsAnswered(question) ? 1 : 0), 0);
+  }
+
+  elements.startButton.disabled = true;
   elements.startButton.addEventListener("click", () => {
     const name = elements.name.value.trim();
     const klass = elements.klass.value;
@@ -253,31 +414,62 @@
       elements.klass.focus();
       return;
     }
+    if (!state.data) return;
+
     state.name = name;
     state.klass = klass;
-    updateAnswer("entry_1493437007", name);
-    updateAnswer("entry_1096851284", klass);
+    state.answers.entry_1493437007 = name;
+    state.answers.entry_1096851284 = klass;
     elements.participantSummary.textContent = `${name} · Kelas ${klass}`;
     elements.startScreen.classList.add("hidden");
     elements.examScreen.classList.remove("hidden");
-    renderExam();
+    renderProgressPanel();
+    renderCurrentQuestion();
     updateProgress();
     saveProgress(false);
     startTimer();
   });
 
+  elements.panelToggle.addEventListener("click", () => {
+    const expanded = elements.panelToggle.getAttribute("aria-expanded") === "true";
+    elements.panelToggle.setAttribute("aria-expanded", String(!expanded));
+    elements.examScreen.classList.toggle("panel-collapsed", expanded);
+  });
+
+  elements.previousButton.addEventListener("click", () => goToQuestion(state.currentQuestionIndex - 1));
+  elements.nextButton.addEventListener("click", () => {
+    if (state.currentQuestionIndex < state.questions.length - 1) {
+      goToQuestion(state.currentQuestionIndex + 1);
+    }
+  });
+  elements.markDoubtButton.addEventListener("click", () => {
+    const question = state.questions[state.currentQuestionIndex];
+    if (state.doubtfulQuestions.has(question.number)) {
+      state.doubtfulQuestions.delete(question.number);
+    } else {
+      state.doubtfulQuestions.add(question.number);
+    }
+    renderCurrentQuestion();
+    updateProgress();
+    saveProgress(false);
+  });
   elements.saveButton.addEventListener("click", () => saveProgress(true));
 
   elements.submitButton.addEventListener("click", () => {
-    const { count, total } = answerCount();
-    elements.submitSummary.textContent = `${count} dari ${total} butir respons telah terisi.`;
+    const unanswered = state.questions.length - answerCount();
+    if (unanswered > 0) {
+      showRequiredAlert();
+      const firstUnansweredIndex = state.questions.findIndex(question => !questionIsAnswered(question));
+      goToQuestion(firstUnansweredIndex);
+      return;
+    }
+    elements.requiredAlert.classList.add("hidden");
+    const doubtful = state.doubtfulQuestions.size;
+    elements.submitSummary.textContent = `Semua ${state.questions.length} soal sudah terjawab. ${doubtful} soal ditandai ragu.`;
     elements.dialog.showModal();
   });
 
   elements.cancelSubmit.addEventListener("click", () => elements.dialog.close());
-  elements.confirmSubmit.addEventListener("click", event => {
-    event.preventEvent?.();
-  });
   elements.dialog.addEventListener("close", () => {
     if (elements.dialog.returnValue === "confirm") submitAnswers();
   });
@@ -294,7 +486,10 @@
     })
     .then(data => {
       state.data = data;
+      state.questions = buildQuestions(data);
+      elements.panelTotal.textContent = String(state.questions.length);
       loadSavedState();
+      elements.startButton.disabled = false;
     })
     .catch(error => {
       elements.startError.textContent = error.message;

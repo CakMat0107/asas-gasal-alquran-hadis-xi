@@ -38,6 +38,9 @@
             <span id="participant-summary">Peserta</span>
           </div>
         </div>
+        <button id="panel-toggle" class="panel-toggle secondary-button" type="button" aria-expanded="true" aria-controls="progress-list">
+          Panel soal <span id="panel-total">45</span>
+        </button>
         <div class="timer" aria-label="Waktu tersisa">
           <span>SISA WAKTU</span>
           <strong id="timer">01:30:00</strong>
@@ -45,15 +48,35 @@
       </header>
 
       <aside class="exam-progress">
-        <p class="eyebrow">PROGRES</p>
+        <div class="progress-heading">
+          <div class="progress-heading-row">
+            <p class="eyebrow">PANEL SOAL</p>
+            <span id="progress-summary" class="progress-summary">0/45 selesai</span>
+          </div>
+          <div class="progress-legend" aria-label="Keterangan status soal">
+            <span><i class="legend-dot unanswered"></i>Belum</span>
+            <span><i class="legend-dot answered"></i>Selesai</span>
+            <span><i class="legend-dot doubtful"></i>Ragu</span>
+          </div>
+        </div>
         <div id="progress-list" class="progress-list"></div>
       </aside>
 
-      <div id="exam-content" class="exam-content"></div>
+      <div id="exam-content" class="exam-content">
+        <p id="required-alert" class="required-alert hidden" role="alert"></p>
+        <section id="question-view" class="question-view" aria-live="polite"></section>
+      </div>
 
       <footer class="exam-footer">
+        <div class="question-navigation">
+          <button id="previous-button" class="secondary-button" type="button">← Sebelumnya</button>
+          <button id="mark-doubt-button" class="secondary-button" type="button" aria-pressed="false">Tandai ragu</button>
+          <button id="next-button" class="primary-button" type="button">Berikutnya →</button>
+        </div>
+        <div class="submission-actions">
         <button id="save-button" class="secondary-button" type="button">Simpan progres</button>
         <button id="submit-button" class="primary-button" type="button">Kirim jawaban</button>
+        </div>
       </footer>
     </main>
 

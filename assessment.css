@@ -67,7 +67,7 @@ button, input, select, textarea { font: inherit; }
 
 .exam-screen {
   display: grid;
-  grid-template-columns: 220px minmax(0, 840px);
+  grid-template-columns: 250px minmax(0, 840px);
   grid-template-rows: 72px 1fr 74px;
   min-height: 100vh;
   justify-content: center;
@@ -100,40 +100,68 @@ button, input, select, textarea { font: inherit; }
   height: calc(100vh - 146px);
   align-self: start;
   overflow: auto;
-  padding: 28px 18px;
+  padding: 22px 14px;
   border-right: 1px solid var(--line);
 }
-.progress-list { display: grid; gap: 6px; }
+.progress-heading { margin-bottom: 14px; }
+.progress-heading-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.progress-heading .eyebrow { margin: 0; }
+.progress-summary { color: var(--muted); font-size: 10px; text-align: right; }
+.progress-legend { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 10px; color: var(--muted); font-size: 10px; }
+.progress-legend span { display: inline-flex; align-items: center; gap: 4px; }
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; }
+.legend-dot.unanswered { background: #c75858; }
+.legend-dot.answered { background: #18835f; }
+.legend-dot.doubtful { background: #d29113; }
+.progress-list { display: grid; grid-template-columns: repeat(5, minmax(30px, 1fr)); gap: 6px; }
 .progress-item {
-  width: 100%;
-  min-height: 38px;
-  padding: 8px 10px;
-  border: 0;
+  display: grid;
+  min-height: 36px;
+  place-items: center;
+  padding: 4px;
+  border: 1px solid #e6baba;
   border-radius: 9px;
-  background: transparent;
-  color: var(--muted);
-  text-align: left;
-  font-size: 11px;
+  background: #fff3f2;
+  color: #944242;
+  font-size: 12px;
+  font-weight: 700;
   cursor: pointer;
 }
-.progress-item.active { background: #e4f1eb; color: var(--green-dark); font-weight: 800; }
-.progress-item.done { color: #4a695c; }
+.progress-item.status-answered { border-color: #9dcdb5; background: #e7f4ec; color: #146448; }
+.progress-item.status-doubtful { border-color: #e6c46f; background: #fff5d9; color: #805a0a; }
+.progress-item.active { outline: 3px solid #08765a; outline-offset: 1px; }
+.progress-item:focus-visible { outline: 3px solid #08765a; outline-offset: 2px; }
+.panel-toggle { display: none; }
 
-.exam-content { grid-column: 2; width: 100%; padding: 28px 32px 90px; }
-.exam-section {
-  margin-bottom: 16px;
-  scroll-margin-top: 92px;
-  padding: 28px;
+.exam-content { grid-column: 2; width: 100%; padding: 28px 32px 96px; }
+.question-view { scroll-margin-top: 92px; }
+.required-alert {
+  margin: 0 0 14px;
+  padding: 13px 15px;
+  border: 1px solid #eab2a8;
+  border-radius: 10px;
+  background: #fff0ec;
+  color: #9b3f32;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 1.5;
+}
+.exam-card {
+  min-height: 420px;
+  padding: 30px;
   border: 1px solid var(--line);
   border-radius: 16px;
   background: #fff;
   box-shadow: 0 8px 24px #1c40300a;
 }
-.exam-section h2 { margin: 0 0 22px; font-size: 20px; line-height: 1.35; }
-.question { padding: 18px 0 20px; border-top: 1px solid #edf1ef; }
-.question:first-of-type { border-top: 0; }
-.question-title { margin: 0 0 13px; font-size: 15px; line-height: 1.55; }
-.question-title strong { color: var(--green); }
+.question-meta { display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted); font-size: 10px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; }
+.question-meta strong { color: var(--green); white-space: nowrap; }
+.question-heading { margin: 22px 0 16px; font-size: 20px; line-height: 1.55; }
+.group-instruction { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+.question-item { padding: 18px 0 20px; border-top: 1px solid #edf1ef; }
+.question-item:first-of-type { border-top: 0; }
+.question-title { margin: 0 0 13px; font-size: 15px; line-height: 1.6; }
+.required-mark { color: #b54747; font-weight: 800; }
 .option-grid { display: grid; gap: 8px; }
 .option {
   display: flex;
@@ -150,7 +178,7 @@ button, input, select, textarea { font: inherit; }
 .option:has(input:checked) { border-color: #69a990; background: #eef7f2; }
 .option input { width: 17px; height: 17px; margin: 2px 0 0; accent-color: var(--green); }
 .option span { line-height: 1.45; }
-.question textarea, .question input[type="text"], .question select {
+.question-item textarea, .question-item input[type="text"], .question-item select {
   width: 100%;
   min-height: 48px;
   padding: 11px 12px;
@@ -160,26 +188,28 @@ button, input, select, textarea { font: inherit; }
   color: var(--ink);
   outline: none;
 }
-.question textarea { min-height: 150px; resize: vertical; line-height: 1.55; }
-.question textarea:focus, .question input:focus, .question select:focus { border-color: #63a890; box-shadow: 0 0 0 4px #08765a10; }
+.question-item textarea { min-height: 150px; resize: vertical; line-height: 1.55; }
+.question-item textarea:focus, .question-item input:focus, .question-item select:focus { border-color: #63a890; box-shadow: 0 0 0 4px #08765a10; }
 
 .exam-footer {
   position: fixed;
   z-index: 4;
   right: 0;
   bottom: 0;
-  left: 220px;
+  left: 250px;
   display: flex;
   height: 74px;
   align-items: center;
-  justify-content: flex-end;
-  gap: 10px;
+  justify-content: space-between;
+  gap: 14px;
   padding: 12px max(24px, calc((100vw - 1060px) / 2));
   border-top: 1px solid var(--line);
   background: #ffffffed;
   backdrop-filter: blur(10px);
 }
-.exam-footer button { min-width: 150px; padding: 0 18px; }
+.question-navigation, .submission-actions { display: flex; align-items: center; gap: 8px; }
+.exam-footer button { min-width: 118px; padding: 0 14px; }
+.mark-doubt-button.marked, #mark-doubt-button.marked { border-color: #e1ba5c; background: #fff4d5; color: #805a0a; }
 
 .submit-dialog { width: min(460px, calc(100% - 32px)); border: 0; border-radius: 18px; box-shadow: 0 24px 80px #18332a30; }
 .submit-dialog::backdrop { background: #18332a55; backdrop-filter: blur(3px); }
@@ -199,16 +229,34 @@ button, input, select, textarea { font: inherit; }
 
 @media (max-width: 760px) {
   .exam-screen { display: block; }
-  .exam-header { height: 68px; padding: 8px 14px; }
+  .exam-header { height: 68px; padding: 8px 12px; gap: 8px; }
   .brand strong { font-size: 13px; }
   .brand img { width: 38px; height: 38px; }
-  .timer strong { font-size: 18px; }
-  .exam-progress { display: none; }
-  .exam-content { padding: 18px 12px 92px; }
-  .exam-section { padding: 18px 14px; border-radius: 12px; }
-  .exam-section h2 { font-size: 17px; }
-  .exam-footer { left: 0; height: 72px; padding: 10px 12px; }
-  .exam-footer button { flex: 1; min-width: 0; padding: 0 8px; }
+  .brand span { max-width: 125px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .timer { flex: 0 0 auto; }
+  .timer strong { font-size: 17px; }
+  .timer span { font-size: 8px; }
+  .panel-toggle { display: inline-flex; min-height: 36px; align-items: center; gap: 4px; margin-left: auto; padding: 0 8px; font-size: 10px; white-space: nowrap; }
+  .exam-progress { position: sticky; top: 68px; z-index: 4; display: block; height: auto; max-height: 184px; overflow: auto; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); background: #fff; }
+  .progress-heading { margin-bottom: 8px; }
+  .progress-heading-row { gap: 5px; }
+  .progress-summary { font-size: 9px; }
+  .progress-legend { gap: 8px; margin-top: 6px; font-size: 9px; }
+  .progress-list { grid-template-columns: repeat(8, minmax(28px, 1fr)); gap: 5px; }
+  .progress-item { min-height: 31px; border-radius: 7px; font-size: 11px; }
+  .exam-screen.panel-collapsed .exam-progress { max-height: 48px; }
+  .exam-screen.panel-collapsed .progress-legend,
+  .exam-screen.panel-collapsed .progress-list { display: none; }
+  .exam-content { padding: 16px 12px 132px; }
+  .exam-card { min-height: 360px; padding: 20px 15px; border-radius: 12px; }
+  .question-meta { font-size: 9px; }
+  .question-heading { margin: 18px 0 12px; font-size: 18px; }
+  .question-item { padding: 15px 0 17px; }
+  .exam-footer { left: 0; height: auto; min-height: 112px; flex-direction: column; align-items: stretch; gap: 7px; padding: 8px 10px; }
+  .question-navigation, .submission-actions { display: grid; gap: 6px; }
+  .question-navigation { grid-template-columns: 1fr 1.25fr 1fr; }
+  .submission-actions { grid-template-columns: 1fr 1.15fr; }
+  .exam-footer button { min-width: 0; min-height: 40px; padding: 0 7px; font-size: 11px; }
   .option { padding: 10px; }
   .start-card { padding: 28px 22px; }
   .dialog-actions { display: grid; grid-template-columns: 1fr 1fr; }

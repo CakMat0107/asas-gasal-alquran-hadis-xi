@@ -14,4 +14,6 @@ python -m http.server 8000
 
 Repository ini terhubung ke project Vercel dan branch `main` akan memicu deployment otomatis. Tidak diperlukan build command atau framework preset; gunakan root directory repository.
 
+Ujian menampilkan satu soal per halaman dengan panel navigasi 1-45, status belum/selesai/ragu, dan penyimpanan progres lokal. Semua soal wajib dijawab sebelum respons dapat dikirim.
+
 Jawaban dikirim langsung oleh browser ke Google Forms. Uji satu respons terlebih dahulu untuk memastikan formulir tetap menerima kiriman.
