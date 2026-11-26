@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="robots" content="noindex, nofollow" />
+    <title>Pemantauan Ujian - Asesmen Al-Qur'an Hadis XI</title>
+    <link rel="stylesheet" href="./assessment.css" />
+    <link rel="stylesheet" href="./admin.css" />
+    <script src="./admin.js" defer></script>
+  </head>
+  <body class="admin-page">
+    <main class="admin-shell">
+      <header class="admin-header">
+        <div>
+          <p class="eyebrow">DASHBOARD GURU</p>
+          <h1>Pemantauan ujian</h1>
+          <p class="muted">Hanya progres dan status peserta yang ditampilkan, bukan isi jawaban.</p>
+        </div>
+        <div id="admin-actions" class="admin-actions hidden">
+          <button id="refresh-button" class="secondary-button" type="button">Perbarui</button>
+          <button id="logout-button" class="secondary-button" type="button">Keluar</button>
+        </div>
+      </header>
+
+      <section id="login-panel" class="admin-card">
+        <h2>Masuk sebagai guru</h2>
+        <form id="login-form">
+          <label for="admin-password">Kata sandi dashboard</label>
+          <input id="admin-password" type="password" autocomplete="current-password" required />
+          <p id="login-error" class="error" role="alert"></p>
+          <button id="login-button" class="primary-button" type="submit">Masuk</button>
+        </form>
+      </section>
+
+      <section id="monitor-panel" class="hidden">
+        <div class="monitor-summary">
+          <div class="admin-card">
+            <span>Peserta aktif</span>
+            <strong id="active-count">0</strong>
+          </div>
+          <p id="last-updated" class="muted"></p>
+        </div>
+        <div id="monitor-error" class="required-alert hidden" role="alert"></div>
+        <div class="admin-card table-card">
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Nama peserta</th>
+                  <th>Kelas</th>
+                  <th>Soal terakhir</th>
+                  <th>Terjawab</th>
+                  <th>Ragu</th>
+                  <th>Aktivitas terakhir</th>
+                </tr>
+              </thead>
+              <tbody id="session-rows">
+                <tr><td colspan="6" class="empty-state">Belum ada peserta aktif.</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </body>
+</html>

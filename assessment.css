@@ -50,8 +50,19 @@ button, input, select, textarea { font: inherit; }
   outline: none;
 }
 .start-card input:focus, .start-card select:focus { border-color: #63a890; box-shadow: 0 0 0 4px #08765a12; }
+.start-card select:disabled { color: #97a69f; cursor: not-allowed; }
 .error { min-height: 18px; margin: 10px 0 0; color: #ad3d3d; font-size: 12px; }
 .duration-note { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
+.teacher-link { margin: 18px 0 0; font-size: 11px; }
+.teacher-link a { color: var(--green); font-weight: 700; text-decoration: none; }
+.teacher-link a:hover { text-decoration: underline; }
+.confirmation-data { margin: 24px 0; padding: 4px 16px; border: 1px solid var(--line); border-radius: 12px; background: #fbfcfb; text-align: left; }
+.confirmation-data div { padding: 12px 0; border-bottom: 1px solid #edf1ef; }
+.confirmation-data div:last-child { border-bottom: 0; }
+.confirmation-data dt { color: var(--muted); font-size: 11px; font-weight: 700; }
+.confirmation-data dd { margin: 4px 0 0; font-size: 15px; font-weight: 800; }
+.confirmation-actions { display: grid; grid-template-columns: 1fr 1.5fr; gap: 8px; }
+.confirmation-actions button { padding: 0 12px; }
 
 .primary-button, .secondary-button {
   min-height: 46px;
@@ -93,6 +104,8 @@ button, input, select, textarea { font: inherit; }
 .timer span { display: block; color: var(--muted); font-size: 9px; font-weight: 800; letter-spacing: .12em; }
 .timer strong { display: block; margin-top: 3px; color: var(--green); font-size: 22px; font-variant-numeric: tabular-nums; }
 .timer.danger strong { color: #b54747; }
+.monitoring-status { color: var(--green); font-size: 10px; font-weight: 700; }
+.monitoring-status.disconnected { color: #b54747; }
 
 .exam-progress {
   position: sticky;
@@ -238,6 +251,7 @@ button, input, select, textarea { font: inherit; }
   .timer { flex: 0 0 auto; }
   .timer strong { font-size: 14px; }
   .timer span { font-size: 7px; }
+  .monitoring-status { display: none; }
   .panel-toggle { display: inline-flex; min-height: 34px; flex: 0 0 auto; align-items: center; gap: 3px; margin-left: auto; padding: 0 5px; font-size: 9px; white-space: nowrap; }
   .exam-progress { position: sticky; top: 60px; z-index: 4; display: block; height: auto; max-height: 184px; overflow: auto; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--line); background: #fff; }
   .progress-heading { margin-bottom: 8px; }
@@ -261,5 +275,6 @@ button, input, select, textarea { font: inherit; }
   .exam-footer button { min-width: 0; min-height: 40px; padding: 0 4px; font-size: 9px; white-space: nowrap; }
   .option { padding: 10px; }
   .start-card { padding: 28px 22px; }
+  .confirmation-actions { grid-template-columns: 1fr; }
   .dialog-actions { display: grid; grid-template-columns: 1fr 1fr; }
 }

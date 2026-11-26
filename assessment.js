@@ -15,7 +15,13 @@
     currentQuestionIndex: 0,
     timeExpired: false,
     submitting: false,
+    monitoringActive: false,
+    heartbeatIntervalId: null,
+    heartbeatTimeoutId: null,
+    heartbeatInFlight: false,
+    savedDraftIdentity: null,
   };
+  let participantLoadSequence = 0;
 
   const elements = {
     startScreen: document.getElementById("start-screen"),
@@ -23,8 +29,15 @@
     klass: document.getElementById("participant-class"),
     startError: document.getElementById("start-error"),
     startButton: document.getElementById("start-button"),
+    confirmScreen: document.getElementById("confirm-screen"),
+    confirmName: document.getElementById("confirm-name"),
+    confirmClass: document.getElementById("confirm-class"),
+    confirmError: document.getElementById("confirm-error"),
+    backToDetails: document.getElementById("back-to-details"),
+    confirmStartButton: document.getElementById("confirm-start-button"),
     examScreen: document.getElementById("exam-screen"),
     participantSummary: document.getElementById("participant-summary"),
+    monitoringStatus: document.getElementById("monitoring-status"),
     timer: document.getElementById("timer"),
     progressList: document.getElementById("progress-list"),
     progressSummary: document.getElementById("progress-summary"),
@@ -51,13 +64,58 @@
     return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  async function loadParticipantsForClass(klass, preferredName = "") {
+    const requestId = ++participantLoadSequence;
+    elements.startError.textContent = "";
+    elements.name.disabled = true;
+    elements.name.innerHTML = `<option value="">${klass ? "Memuat daftar nama..." : "Pilih kelas terlebih dahulu"}</option>`;
+    if (!klass) return;
+
+    try {
+      const response = await fetch(`/api/monitoring?action=participants&class=${encodeURIComponent(klass)}`);
+      const result = await response.json().catch(() => null);
+      if (requestId !== participantLoadSequence || klass !== elements.klass.value) return;
+      if (!response.ok || !Array.isArray(result)) {
+        throw new Error(result && result.error ? result.error : "Daftar peserta tidak dapat dimuat.");
+      }
+      elements.name.innerHTML = `<option value="">Pilih nama</option>${result.map(participant => `
+        <option value="${escapeHtml(participant.name)}">${escapeHtml(participant.name)}</option>
+      `).join("")}`;
+      elements.name.disabled = result.length === 0;
+      if (preferredName && result.some(participant => participant.name === preferredName)) {
+        elements.name.value = preferredName;
+      }
+      elements.startError.textContent = result.length ? "" : "Tidak ada peserta terdaftar untuk kelas ini.";
+    } catch (error) {
+      if (requestId !== participantLoadSequence) return;
+      elements.name.innerHTML = `<option value="">Daftar nama tidak tersedia</option>`;
+      elements.startError.textContent = error.message || "Daftar peserta tidak dapat dimuat.";
+    }
+  }
+
+  function discardSavedDraft() {
+    localStorage.removeItem(STORAGE_KEY);
+    state.answers = {};
+    state.doubtfulQuestions.clear();
+    state.currentQuestionIndex = 0;
+    state.remaining = DEFAULT_DURATION_SECONDS;
+    state.timeExpired = false;
+    state.savedDraftIdentity = null;
+  }
+
   function loadSavedState() {
     try {
       const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
       if (!saved || typeof saved !== "object") return;
+      if (typeof saved.name !== "string" || typeof saved.klass !== "string" || !saved.name || !saved.klass) {
+        localStorage.removeItem(STORAGE_KEY);
+        return;
+      }
       if (saved.answers && typeof saved.answers === "object") state.answers = saved.answers;
-      if (typeof saved.name === "string") elements.name.value = saved.name;
-      if (typeof saved.klass === "string") elements.klass.value = saved.klass;
+      state.name = saved.name;
+      state.klass = saved.klass;
+      state.savedDraftIdentity = { name: saved.name, klass: saved.klass };
+      elements.klass.value = saved.klass;
       if (Array.isArray(saved.doubtfulQuestions)) {
         state.doubtfulQuestions = new Set(saved.doubtfulQuestions.map(Number).filter(Number.isInteger));
       }
@@ -71,6 +129,7 @@
         );
         if (state.currentQuestionIndex < 0) state.currentQuestionIndex = 0;
       }
+      if (state.klass) loadParticipantsForClass(state.klass, state.name);
     } catch {
       localStorage.removeItem(STORAGE_KEY);
     }
@@ -299,6 +358,59 @@
       }
     });
     elements.progressSummary.textContent = `${answered}/${state.questions.length} selesai · ${unanswered} belum · ${doubtful} ragu`;
+    scheduleMonitoringHeartbeat();
+  }
+
+  function scheduleMonitoringHeartbeat() {
+    if (!state.monitoringActive || state.heartbeatTimeoutId) return;
+    state.heartbeatTimeoutId = window.setTimeout(() => {
+      state.heartbeatTimeoutId = null;
+      sendMonitoringHeartbeat();
+    }, 500);
+  }
+
+  async function sendMonitoringHeartbeat() {
+    if (!state.monitoringActive || state.heartbeatInFlight) return;
+    state.heartbeatInFlight = true;
+    try {
+      const currentQuestion = state.questions[state.currentQuestionIndex];
+      const response = await fetch("/api/monitoring?action=heartbeat", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentQuestion: currentQuestion ? currentQuestion.number : 1,
+          answeredCount: answerCount(),
+          doubtfulCount: state.doubtfulQuestions.size,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result || result.success !== true) {
+        throw new Error(result && result.error ? result.error : "Pemantauan tidak dapat diperbarui.");
+      }
+      elements.monitoringStatus.textContent = "Pemantauan aktif";
+      elements.monitoringStatus.classList.remove("disconnected");
+    } catch (error) {
+      elements.monitoringStatus.textContent = "Pemantauan terputus";
+      elements.monitoringStatus.classList.add("disconnected");
+      console.error("Monitoring heartbeat failed:", error.message);
+    } finally {
+      state.heartbeatInFlight = false;
+    }
+  }
+
+  async function finishMonitoringSession() {
+    if (!state.monitoringActive) return;
+    state.monitoringActive = false;
+    clearInterval(state.heartbeatIntervalId);
+    clearTimeout(state.heartbeatTimeoutId);
+    state.heartbeatIntervalId = null;
+    state.heartbeatTimeoutId = null;
+    try {
+      const response = await fetch("/api/monitoring?action=finish", { method: "POST" });
+      if (!response.ok) throw new Error(`Monitoring finish failed (HTTP ${response.status}).`);
+    } catch (error) {
+      console.error("Could not remove monitoring session:", error.message);
+    }
   }
 
   function goToQuestion(index) {
@@ -381,6 +493,7 @@
 
   function finishSubmission() {
     if (!elements.successScreen.classList.contains("hidden")) return;
+    finishMonitoringSession();
     state.submitting = false;
     clearInterval(state.timerId);
     localStorage.removeItem(STORAGE_KEY);
@@ -392,16 +505,23 @@
     state.remaining = DEFAULT_DURATION_SECONDS;
     state.timeExpired = false;
     state.timerId = null;
-    elements.name.value = "";
+    state.savedDraftIdentity = null;
+    state.heartbeatInFlight = false;
+    elements.name.innerHTML = `<option value="">Pilih kelas terlebih dahulu</option>`;
+    elements.name.disabled = true;
     elements.klass.value = "";
     elements.participantSummary.textContent = "Peserta";
     elements.timer.textContent = formatTimer(DEFAULT_DURATION_SECONDS);
     elements.timer.parentElement.classList.remove("danger");
+    elements.monitoringStatus.textContent = "Pemantauan aktif";
+    elements.monitoringStatus.classList.remove("disconnected");
     elements.questionView.innerHTML = "";
     elements.progressList.innerHTML = "";
     elements.examScreen.classList.remove("panel-collapsed");
     elements.panelToggle.setAttribute("aria-expanded", "true");
     elements.requiredAlert.classList.add("hidden");
+    elements.startError.textContent = "";
+    elements.confirmError.textContent = "";
     elements.saveButton.textContent = "Simpan progres";
     elements.confirmSubmit.disabled = false;
     elements.confirmSubmit.textContent = "Ya, kirim sekarang";
@@ -435,24 +555,83 @@
     return state.questions.reduce((count, question) => count + (questionIsAnswered(question) ? 1 : 0), 0);
   }
 
+  elements.klass.addEventListener("change", () => {
+    const savedName = state.savedDraftIdentity && state.savedDraftIdentity.klass === elements.klass.value
+      ? state.savedDraftIdentity.name
+      : "";
+    loadParticipantsForClass(elements.klass.value, savedName);
+  });
+
   elements.startButton.disabled = true;
   elements.startButton.addEventListener("click", () => {
-    const name = elements.name.value.trim();
     const klass = elements.klass.value;
-    if (!name) {
-      elements.startError.textContent = "Isi nama lengkap terlebih dahulu.";
-      elements.name.focus();
-      return;
-    }
+    const name = elements.name.value;
     if (!klass) {
       elements.startError.textContent = "Pilih kelas terlebih dahulu.";
       elements.klass.focus();
       return;
     }
+    if (!name) {
+      elements.startError.textContent = "Pilih nama peserta terlebih dahulu.";
+      elements.name.focus();
+      return;
+    }
     if (!state.data) return;
 
+    if (state.savedDraftIdentity
+        && (state.savedDraftIdentity.name !== name || state.savedDraftIdentity.klass !== klass)) {
+      discardSavedDraft();
+    }
     state.name = name;
     state.klass = klass;
+    elements.confirmName.textContent = name;
+    elements.confirmClass.textContent = klass;
+    elements.confirmError.textContent = "";
+    elements.startScreen.classList.add("hidden");
+    elements.confirmScreen.classList.remove("hidden");
+  });
+
+  elements.backToDetails.addEventListener("click", () => {
+    elements.confirmScreen.classList.add("hidden");
+    elements.startScreen.classList.remove("hidden");
+  });
+
+  elements.confirmStartButton.addEventListener("click", async () => {
+    if (!state.name || !state.klass || !state.data) return;
+    elements.confirmStartButton.disabled = true;
+    elements.confirmStartButton.textContent = "Menghubungkan pemantauan...";
+    elements.confirmError.textContent = "";
+    try {
+      const response = await fetch("/api/monitoring?action=start", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name: state.name, klass: state.klass }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok || !result || result.success !== true) {
+        throw new Error(result && result.error ? result.error : `Gagal memulai ujian (HTTP ${response.status}).`);
+      }
+
+      state.monitoringActive = true;
+      state.heartbeatIntervalId = window.setInterval(sendMonitoringHeartbeat, 20_000);
+      state.answers.entry_1493437007 = state.name;
+      state.answers.entry_1096851284 = state.klass;
+      elements.participantSummary.textContent = `${state.name} · Kelas ${state.klass}`;
+      elements.confirmScreen.classList.add("hidden");
+      elements.examScreen.classList.remove("hidden");
+      renderProgressPanel();
+      renderCurrentQuestion();
+      updateProgress();
+      collapsePanelOnMobile();
+      saveProgress(false);
+      startTimer();
+      sendMonitoringHeartbeat();
+    } catch (error) {
+      elements.confirmError.textContent = error.message || "Pemantauan belum dapat dimulai.";
+    } finally {
+      elements.confirmStartButton.disabled = false;
+      elements.confirmStartButton.textContent = "Data benar, mulai ujian";
+    }
     state.answers.entry_1493437007 = name;
     state.answers.entry_1096851284 = klass;
     elements.participantSummary.textContent = `${name} · Kelas ${klass}`;
