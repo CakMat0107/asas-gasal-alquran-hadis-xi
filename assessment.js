@@ -450,6 +450,19 @@
 
   async function submitAnswers() {
     if (!state.data || state.submitting) return;
+    const participantName = state.name || elements.name.value;
+    const participantClass = state.klass || elements.klass.value;
+    if (!participantName || !participantClass) {
+      elements.submitSummary.textContent = "Data nama dan kelas peserta tidak tersedia. Periksa kembali data peserta.";
+      elements.dialog.showModal();
+      return;
+    }
+    state.name = participantName;
+    state.klass = participantClass;
+    state.answers.entry_1493437007 = participantName;
+    state.answers.entry_1096851284 = participantClass;
+    saveProgress(false);
+
     const firstUnansweredIndex = state.questions.findIndex(question => !questionIsAnswered(question));
     if (firstUnansweredIndex >= 0) {
       showRequiredAlert();
@@ -467,7 +480,10 @@
       const response = await fetch("/api/submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ answers: state.answers }),
+        body: JSON.stringify({
+          answers: state.answers,
+          participant: { name: participantName, klass: participantClass },
+        }),
         signal: controller.signal,
       });
       const result = await response.json().catch(() => null);

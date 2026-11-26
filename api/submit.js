@@ -4,6 +4,9 @@ const responseUrl = assessment.action;
 const viewFormUrl = responseUrl.replace(/\/formResponse(?:\?.*)?$/, "/viewform");
 const hiddenFieldNames = ["fvv", "partialResponse", "fbzx", "submissionTimestamp"];
 const allowedFields = new Map();
+const identitySection = assessment.sections.find(section => section.title === "IDENTITAS PESERTA DIDIK");
+const participantNameEntry = identitySection && identitySection.items.find(item => /^nama lengkap$/i.test(item.title))?.entry;
+const participantClassEntry = identitySection && identitySection.items.find(item => /^kelas$/i.test(item.title))?.entry;
 
 for (const section of assessment.sections) {
   for (const item of section.items) {
@@ -96,6 +99,23 @@ function validateAnswers(answers) {
   return normalized;
 }
 
+function addParticipantIdentity(requestBody) {
+  const answers = requestBody && requestBody.answers;
+  if (!answers || typeof answers !== "object" || Array.isArray(answers)) return answers;
+
+  const participant = requestBody.participant;
+  if (!participant || typeof participant !== "object") return answers;
+
+  const withIdentity = { ...answers };
+  if (participantNameEntry && typeof participant.name === "string") {
+    withIdentity[`entry_${participantNameEntry}`] = participant.name;
+  }
+  if (participantClassEntry && typeof participant.klass === "string") {
+    withIdentity[`entry_${participantClassEntry}`] = participant.klass;
+  }
+  return withIdentity;
+}
+
 function buildSubmissionBody(answers, hiddenFields, pageHistory) {
   const body = new URLSearchParams();
   Object.entries(hiddenFields).forEach(([name, value]) => body.append(name, value));
@@ -141,7 +161,7 @@ async function handler(req, res) {
   let answers;
   try {
     const requestBody = typeof req.body === "string" ? JSON.parse(req.body) : req.body;
-    answers = validateAnswers(requestBody && requestBody.answers);
+    answers = validateAnswers(addParticipantIdentity(requestBody));
   } catch (error) {
     return sendJson(res, 400, { error: error.message || "Jawaban tidak valid." });
   }
@@ -185,4 +205,4 @@ async function handler(req, res) {
 }
 
 module.exports = handler;
-module.exports._test = { getPageHistory, readHiddenFields, validateAnswers, buildSubmissionBody, wasRecorded };
+module.exports._test = { getPageHistory, readHiddenFields, validateAnswers, addParticipantIdentity, buildSubmissionBody, wasRecorded };
