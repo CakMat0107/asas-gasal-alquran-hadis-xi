@@ -229,15 +229,17 @@ button, input, select, textarea { font: inherit; }
 
 @media (max-width: 760px) {
   .exam-screen { display: block; }
-  .exam-header { height: 68px; padding: 8px 12px; gap: 8px; }
-  .brand strong { font-size: 13px; }
-  .brand img { width: 38px; height: 38px; }
-  .brand span { max-width: 125px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  body { overflow-x: hidden; }
+  .exam-header { height: 60px; padding: 6px 8px; gap: 5px; }
+  .brand { min-width: 0; flex: 1; gap: 6px; }
+  .brand strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+  .brand img { width: 30px; height: 30px; }
+  .brand span { display: none; }
   .timer { flex: 0 0 auto; }
-  .timer strong { font-size: 17px; }
-  .timer span { font-size: 8px; }
-  .panel-toggle { display: inline-flex; min-height: 36px; align-items: center; gap: 4px; margin-left: auto; padding: 0 8px; font-size: 10px; white-space: nowrap; }
-  .exam-progress { position: sticky; top: 68px; z-index: 4; display: block; height: auto; max-height: 184px; overflow: auto; padding: 10px 12px; border-right: 0; border-bottom: 1px solid var(--line); background: #fff; }
+  .timer strong { font-size: 14px; }
+  .timer span { font-size: 7px; }
+  .panel-toggle { display: inline-flex; min-height: 34px; flex: 0 0 auto; align-items: center; gap: 3px; margin-left: auto; padding: 0 5px; font-size: 9px; white-space: nowrap; }
+  .exam-progress { position: sticky; top: 60px; z-index: 4; display: block; height: auto; max-height: 184px; overflow: auto; padding: 8px 10px; border-right: 0; border-bottom: 1px solid var(--line); background: #fff; }
   .progress-heading { margin-bottom: 8px; }
   .progress-heading-row { gap: 5px; }
   .progress-summary { font-size: 9px; }
@@ -247,8 +249,8 @@ button, input, select, textarea { font: inherit; }
   .exam-screen.panel-collapsed .exam-progress { max-height: 48px; }
   .exam-screen.panel-collapsed .progress-legend,
   .exam-screen.panel-collapsed .progress-list { display: none; }
-  .exam-content { padding: 16px 12px 132px; }
-  .exam-card { min-height: 360px; padding: 20px 15px; border-radius: 12px; }
+  .exam-content { padding: 12px 10px 132px; }
+  .exam-card { min-height: 360px; padding: 16px 12px; border-radius: 12px; }
   .question-meta { font-size: 9px; }
   .question-heading { margin: 18px 0 12px; font-size: 18px; }
   .question-item { padding: 15px 0 17px; }
@@ -256,7 +258,7 @@ button, input, select, textarea { font: inherit; }
   .question-navigation, .submission-actions { display: grid; gap: 6px; }
   .question-navigation { grid-template-columns: 1fr 1.25fr 1fr; }
   .submission-actions { grid-template-columns: 1fr 1.15fr; }
-  .exam-footer button { min-width: 0; min-height: 40px; padding: 0 7px; font-size: 11px; }
+  .exam-footer button { min-width: 0; min-height: 40px; padding: 0 4px; font-size: 9px; white-space: nowrap; }
   .option { padding: 10px; }
   .start-card { padding: 28px 22px; }
   .dialog-actions { display: grid; grid-template-columns: 1fr 1fr; }

@@ -48,7 +48,7 @@
   function escapeHtml(value) {
     const div = document.createElement("div");
     div.textContent = String(value);
-    return div.innerHTML;
+    return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
   function loadSavedState() {
@@ -224,6 +224,12 @@
     updateProgress();
   }
 
+  function collapsePanelOnMobile() {
+    if (!window.matchMedia("(max-width: 760px)").matches) return;
+    elements.panelToggle.setAttribute("aria-expanded", "false");
+    elements.examScreen.classList.add("panel-collapsed");
+  }
+
   function renderCurrentQuestion() {
     const question = state.questions[state.currentQuestionIndex];
     if (!question) return;
@@ -301,6 +307,7 @@
     renderCurrentQuestion();
     updateProgress();
     saveProgress(false);
+    collapsePanelOnMobile();
     elements.questionView.scrollIntoView({ behavior: "smooth", block: "start" });
   }
 
@@ -432,6 +439,7 @@
     renderProgressPanel();
     renderCurrentQuestion();
     updateProgress();
+    collapsePanelOnMobile();
     saveProgress(false);
     startTimer();
   });
