@@ -2,7 +2,7 @@
   "use strict";
 
   const STORAGE_KEY = "examplus-assessment-v1";
-  const DEFAULT_DURATION_SECONDS = 90 * 60;
+  const DEFAULT_DURATION_SECONDS = 75 * 60;
   const state = {
     data: null,
     questions: [],
