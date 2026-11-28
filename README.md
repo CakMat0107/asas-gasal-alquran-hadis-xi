@@ -1,29 +1,38 @@
 # Asesmen Gasal Al-Qur'an Hadis XI
 
-Aplikasi CBT untuk peserta didik kelas XI. Jawaban tetap dikirim ke Google Forms, sedangkan Supabase menyimpan progres sementara agar guru dapat memantau peserta aktif.
+Aplikasi CBT untuk peserta didik kelas XI. Situs statis di-host oleh GitHub Pages; Supabase Edge Function meneruskan jawaban ke Google Forms dan menyimpan progres sementara untuk pemantauan peserta.
 
-## Jalankan lokal
+## Konfigurasi GitHub
 
-Jalankan Vercel development server dari direktori repository:
+GitHub Pages harus menggunakan source **GitHub Actions**. Workflow `pages.yml` membangun situs dan membuat `api-config.js` saat deploy.
 
-```powershell
-npx vercel dev
-```
+Atur repository **Settings → Secrets and variables → Actions**:
 
-## Siapkan Supabase dan Vercel
+**Variables**
 
-1. Buat project Supabase terpisah.
-2. Jalankan `supabase/setup.sql` melalui SQL Editor Supabase.
-3. Tambahkan environment variables berikut di Vercel, lalu redeploy:
+- `SUPABASE_URL` — URL project Supabase.
+- `SUPABASE_PUBLISHABLE_KEY` — publishable key Supabase; key ini akan disertakan pada bundle publik situs.
+- `SUPABASE_PROJECT_REF` — project reference Supabase (bagian sebelum `.supabase.co`).
 
-   - `SUPABASE_URL`
-   - `SUPABASE_SERVICE_ROLE_KEY`
-   - `MONITORING_SESSION_SECRET`
-   - `ADMIN_PASSWORD`
-   - `ADMIN_SESSION_SECRET`
+**Secret**
 
-Gunakan kata sandi dashboard minimal 16 karakter dan secret sesi acak minimal 32 karakter. Jangan commit service-role key atau kata sandi ke repository. Gunakan key `service_role` hanya sebagai environment variable server-side Vercel.
+- `SUPABASE_ACCESS_TOKEN` — access token untuk workflow yang men-deploy Edge Function.
 
-Peserta memilih kelas lalu nama, memeriksa identitas, kemudian mulai ujian. Dashboard guru tersedia di `/admin.html` dan dilindungi kata sandi. Daftar nama tidak memerlukan kode akses dan dapat dilihat melalui aplikasi, sesuai keputusan pengelola.
+## Konfigurasi Supabase
 
-Dashboard menampilkan peserta yang memperbarui progres dalam 90 detik terakhir. Progres yang disimpan hanya nomor soal, jumlah terjawab, jumlah ragu, serta nama/kelas; isi jawaban tidak disimpan oleh Supabase. Catatan sesi dihapus setelah pengiriman berhasil. Sesi yang terbengkalai dibersihkan saat dashboard diperbarui atau sesi baru dimulai jika sudah tidak aktif lebih dari 10 menit. Jawaban tetap diteruskan ke Google Forms melalui Vercel.
+1. Jalankan `supabase/setup.sql` melalui SQL Editor jika tabel pemantauan belum dibuat.
+2. Tambahkan secrets untuk Edge Function di Supabase **Project Settings → Edge Functions → Secrets**:
+   - `MONITORING_SESSION_SECRET` — nilai acak minimal 32 karakter.
+   - `ADMIN_PASSWORD` — kata sandi dashboard minimal 16 karakter.
+   - `ADMIN_SESSION_SECRET` — nilai acak minimal 32 karakter.
+   - `EXAM_ALLOWED_ORIGINS` (opsional) — origin tambahan dipisah koma untuk pengujian lokal.
+3. `SUPABASE_SERVICE_ROLE_KEY` tersedia sebagai environment bawaan Edge Functions. Jika tidak tersedia pada project, tambahkan sebagai secret Edge Function. Jangan masukkan service-role key ke GitHub Pages, repository, atau browser.
+4. Setelah variables/secrets GitHub dan secrets Supabase siap, jalankan workflow **Deploy Supabase Edge Function** sekali dari tab Actions. Perubahan berikutnya pada fungsi akan men-deploy ulang secara otomatis. Workflow Pages berjalan pada setiap push ke `main`.
+
+Origin Pages produksi yang diizinkan secara default adalah `https://cakmat0107.github.io`. API memakai token sesi bertanda tangan yang disimpan per tab browser; cookie lintas-domain tidak digunakan.
+
+## Alur aplikasi
+
+Peserta memilih kelas dan nama, memeriksa identitas, kemudian mulai ujian. Dashboard guru tersedia di `/admin.html` dan dilindungi kata sandi. Daftar nama dapat dilihat melalui aplikasi tanpa kode akses, sesuai keputusan pengelola.
+
+Dashboard menampilkan peserta yang memperbarui progres dalam 90 detik terakhir. Supabase hanya menyimpan nomor soal, jumlah terjawab, jumlah ragu, serta nama/kelas—bukan isi jawaban. Catatan sesi dihapus setelah pengiriman berhasil. Sesi yang tidak aktif lebih dari 10 menit dibersihkan saat dashboard diperbarui atau sesi baru dimulai. Jawaban dikirim ke Google Forms oleh Edge Function dan tidak disimpan sebagai salinan oleh aplikasi.

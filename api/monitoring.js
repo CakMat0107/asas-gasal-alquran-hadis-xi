@@ -1,76 +1,11 @@
 const { createHmac, randomUUID, timingSafeEqual } = require("node:crypto");
+const participants = require("../participants.json");
 
 const SESSION_COOKIE = "exam_monitor_session";
 const ADMIN_COOKIE = "exam_monitor_admin";
 const SESSION_TTL_SECONDS = 2 * 60 * 60;
 const ADMIN_TTL_SECONDS = 8 * 60 * 60;
 const ACTIVE_WINDOW_MS = 90 * 1000;
-
-const participants = [
-  ["ALANA CHAIRLA ROHMANIAH", "XI.2"],
-  ["AMANDA LINAWATI", "XI.2"],
-  ["ANNISA APRILIANI PUTRI", "XI.2"],
-  ["APRILLIA FITROTUZZAHRA", "XI.2"],
-  ["AULIA NAJMA SAKANA", "XI.2"],
-  ["AULIA ULFAH", "XI.2"],
-  ["CANTIKA NUR AZIZAH", "XI.2"],
-  ["CHARENIA AZAHRA", "XI.2"],
-  ["DINA RAHMAWATI", "XI.2"],
-  ["EKA AFRILIANI", "XI.2"],
-  ["FADILLA NURUL QOYIMAH", "XI.2"],
-  ["FAHIMA NURIL CHIKMAH", "XI.2"],
-  ["FAUZA LAILATUN NURI SA'ADAH", "XI.2"],
-  ["HALIEF NATHA KHARISMA WATI", "XI.2"],
-  ["IFFAA FACHRUN NISAA", "XI.2"],
-  ["KAMILIA NABILAH", "XI.2"],
-  ["KAYLA RAHMAD DWI NUR ASHIFA", "XI.2"],
-  ["KHUSNUL KHULUQI", "XI.2"],
-  ["KIREINA ZAHROTUL AN", "XI.2"],
-  ["MASNA CHAFIDHOH", "XI.2"],
-  ["MAYLA KHIDMATUZ ZAHRO'", "XI.2"],
-  ["MIRNA NUR ZARROH", "XI.2"],
-  ["NAELA AZKA MAULIDA", "XI.2"],
-  ["NAILA ACHIDA", "XI.2"],
-  ["NAYLA TSABITA", "XI.2"],
-  ["NISA SYIFA MADUSARI", "XI.2"],
-  ["NUR ASNA NAILUL FITRAH", "XI.2"],
-  ["NURUL AMIROTIZZAHRO'", "XI.2"],
-  ["RAHIL NAJWA SABITA", "XI.2"],
-  ["RIKA SHOFANNADA", "XI.2"],
-  ["SAADATUN KHANIFAH", "XI.2"],
-  ["SABRINA JIHAN JAZILA", "XI.2"],
-  ["SAFA'AH MAULIDA", "XI.2"],
-  ["SHEILA FITRI ANDARISTA", "XI.2"],
-  ["SILVIA AMINATUZ ZAHRA", "XI.2"],
-  ["SYIFA LAILATUL LATIFAH", "XI.2"],
-  ["YULFA KANIA PUTRI", "XI.2"],
-  ["AGIV BRIYANDANI", "XI.1"],
-  ["AGUS LUTHFI KHOIRUDDIN", "XI.1"],
-  ["FALIH LABIBUDIN", "XI.1"],
-  ["M ALAMUDIN", "XI.1"],
-  ["M ALI GUFRON", "XI.1"],
-  ["M ALI MASKUR", "XI.1"],
-  ["M ANIQ DHIYAUL HAQ", "XI.1"],
-  ["M DANIAL HAMSA", "XI.1"],
-  ["M FARID ILHAM MAULANA", "XI.1"],
-  ["M IN'AM MAHYA SULHAN", "XI.1"],
-  ["M IZZUDIN AL-QOSSAM", "XI.1"],
-  ["M NAILUL HUFRON", "XI.1"],
-  ["M QIFARI", "XI.1"],
-  ["M SOLIH BUSHOIRI", "XI.1"],
-  ["M SYAFIQ AL QARAFI", "XI.1"],
-  ["M SYARIFUL MUNA", "XI.1"],
-  ["M TAUFIQUR ROCHMAN", "XI.1"],
-  ["M TAUHID PUTRA", "XI.1"],
-  ["MUAZAM AZKA MARWAN", "XI.1"],
-  ["NAWAL AQILU NABIH", "XI.1"],
-  ["NIKO FAHRI", "XI.1"],
-  ["NUR AHMAD CAHYANTO", "XI.1"],
-  ["NURUL SYAHRI ROMADHON", "XI.1"],
-  ["RAIHAN MAULID TIANTO", "XI.1"],
-  ["WILDAN ALFAN FAUZAN", "XI.1"],
-  ["ZAKARIA", "XI.1"],
-].map(([name, klass]) => ({ name, klass }));
 
 class HttpError extends Error {
   constructor(status, message) {

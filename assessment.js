@@ -89,7 +89,7 @@
     if (!klass) return;
 
     try {
-      const response = await fetch(`/api/monitoring?action=participants&class=${encodeURIComponent(klass)}`);
+      const response = await window.examApiRequest("participants", { query: { class: klass } });
       const result = await response.json().catch(() => null);
       if (requestId !== participantLoadSequence || klass !== selectedChoice(elements.klass)) return;
       if (!response.ok || !Array.isArray(result)) {
@@ -395,7 +395,7 @@
     state.heartbeatInFlight = true;
     try {
       const currentQuestion = state.questions[state.currentQuestionIndex];
-      const response = await fetch("/api/monitoring?action=heartbeat", {
+      const response = await window.examApiRequest("heartbeat", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -427,10 +427,12 @@
     state.heartbeatIntervalId = null;
     state.heartbeatTimeoutId = null;
     try {
-      const response = await fetch("/api/monitoring?action=finish", { method: "POST" });
+      const response = await window.examApiRequest("finish", { method: "POST" });
       if (!response.ok) throw new Error(`Monitoring finish failed (HTTP ${response.status}).`);
     } catch (error) {
       console.error("Could not remove monitoring session:", error.message);
+    } finally {
+      sessionStorage.removeItem("examplus-monitor-session");
     }
   }
 
@@ -498,7 +500,7 @@
     const controller = new AbortController();
     const timeout = window.setTimeout(() => controller.abort(), 30_000);
     try {
-      const response = await fetch("/api/submit", {
+      const response = await window.examApiRequest("submit", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -642,7 +644,7 @@
     elements.confirmStartButton.textContent = "Menghubungkan pemantauan...";
     elements.confirmError.textContent = "";
     try {
-      const response = await fetch("/api/monitoring?action=start", {
+      const response = await window.examApiRequest("start", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ name: state.name, klass: state.klass }),
@@ -652,6 +654,10 @@
         throw new Error(result && result.error ? result.error : `Gagal memulai ujian (HTTP ${response.status}).`);
       }
 
+      if (typeof result.sessionToken !== "string" || !result.sessionToken) {
+        throw new Error("Sesi pemantauan tidak valid. Silakan coba kembali.");
+      }
+      sessionStorage.setItem("examplus-monitor-session", result.sessionToken);
       state.monitoringActive = true;
       state.heartbeatIntervalId = window.setInterval(sendMonitoringHeartbeat, 20_000);
       state.answers.entry_1493437007 = state.name;

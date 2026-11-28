@@ -18,9 +18,10 @@
   };
 
   let refreshTimer = null;
+  const ADMIN_TOKEN_KEY = "examplus-monitor-admin";
 
   async function request(action, options = {}) {
-    const response = await fetch(`/api/monitoring?action=${action}`, {
+    const response = await window.examApiRequest(action, {
       ...options,
       headers: {
         ...(options.body ? { "Content-Type": "application/json" } : {}),
@@ -47,6 +48,7 @@
   function showLogin() {
     if (refreshTimer) window.clearInterval(refreshTimer);
     refreshTimer = null;
+    sessionStorage.removeItem(ADMIN_TOKEN_KEY);
     elements.monitorPanel.classList.add("hidden");
     elements.adminActions.classList.add("hidden");
     elements.loginPanel.classList.remove("hidden");
@@ -111,10 +113,14 @@
     elements.loginButton.textContent = "Memeriksa...";
     elements.loginError.textContent = "";
     try {
-      await request("admin-login", {
+      const result = await request("admin-login", {
         method: "POST",
         body: JSON.stringify({ password: elements.password.value }),
       });
+      if (typeof result.adminToken !== "string" || !result.adminToken) {
+        throw new Error("Sesi dashboard tidak valid. Silakan coba kembali.");
+      }
+      sessionStorage.setItem(ADMIN_TOKEN_KEY, result.adminToken);
       showDashboard();
     } catch (error) {
       elements.loginError.textContent = error.message;

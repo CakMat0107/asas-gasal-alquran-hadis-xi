@@ -1,0 +1,47 @@
+name: Deploy exam app to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/configure-pages@v5
+      - name: Build static site
+        env:
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+        run: |
+          test -n "$SUPABASE_URL" || { echo "Repository variable SUPABASE_URL is required."; exit 1; }
+          test -n "$SUPABASE_PUBLISHABLE_KEY" || { echo "Repository variable SUPABASE_PUBLISHABLE_KEY is required."; exit 1; }
+          mkdir -p dist/assets
+          cp index.html admin.html assessment.css assessment.js assessment-data.json admin.css admin.js api-client.js dist/
+          cp -R assets/. dist/assets/
+          node -e 'const fs = require("node:fs"); const base = process.env.SUPABASE_URL.replace(/\/+$/, "") + "/functions/v1/exam-api"; fs.writeFileSync("dist/api-config.js", `window.EXAM_API_BASE = ${JSON.stringify(base)};\nwindow.EXAM_SUPABASE_PUBLISHABLE_KEY = ${JSON.stringify(process.env.SUPABASE_PUBLISHABLE_KEY)};\n`);'
+          touch dist/.nojekyll
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+
+  deploy:
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
