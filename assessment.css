@@ -38,7 +38,7 @@ button, input, select, textarea { font: inherit; }
 .eyebrow { margin: 18px 0 8px; color: var(--green); font-size: 10px; font-weight: 800; letter-spacing: .15em; }
 .start-card h1 { margin: 8px 0; font-size: 32px; letter-spacing: -.04em; }
 .start-copy { margin: 10px auto 24px; max-width: 350px; color: var(--muted); line-height: 1.6; }
-.start-card label { display: block; margin: 16px 0 7px; text-align: left; font-size: 12px; font-weight: 700; }
+.start-card > label { display: block; margin: 16px 0 7px; text-align: left; font-size: 12px; font-weight: 700; }
 .start-card input, .start-card select {
   width: 100%;
   min-height: 52px;
@@ -51,6 +51,21 @@ button, input, select, textarea { font: inherit; }
 }
 .start-card input:focus, .start-card select:focus { border-color: #63a890; box-shadow: 0 0 0 4px #08765a12; }
 .start-card select:disabled { color: #97a69f; cursor: not-allowed; }
+.selection-group { min-width: 0; margin: 16px 0 0; padding: 0; border: 0; text-align: left; }
+.selection-group legend { margin-bottom: 7px; font-size: 12px; font-weight: 700; }
+.selection-list { display: grid; gap: 7px; }
+.class-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.name-options { max-height: 240px; overflow-y: auto; padding: 1px 5px 1px 1px; }
+.selection-option { display: flex; min-height: 44px; align-items: center; gap: 10px; margin: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: #fbfcfb; cursor: pointer; font-size: 13px; font-weight: 600; }
+.selection-option:hover { border-color: #98c3b1; }
+.selection-option:has(input:checked) { border-color: #69a990; background: #eef7f2; }
+.selection-option input { display: grid; width: 20px; min-height: 20px; flex: 0 0 20px; place-content: center; margin: 0; padding: 0; appearance: none; border: 1.5px solid #aebdb5; border-radius: 6px; background: #fff; cursor: pointer; }
+.selection-option input::before { width: 9px; height: 5px; transform: rotate(-45deg) scale(0); border: solid #fff; border-width: 0 0 2px 2px; content: ""; }
+.selection-option input:checked { border-color: var(--green); background: var(--green); }
+.selection-option input:checked::before { transform: rotate(-45deg) scale(1); }
+.selection-option input:focus-visible { outline: 3px solid #08765a40; outline-offset: 2px; }
+.selection-group:disabled .selection-option { opacity: .55; cursor: not-allowed; }
+.selection-message { margin: 8px 0; color: var(--muted); font-size: 12px; }
 .error { min-height: 18px; margin: 10px 0 0; color: #ad3d3d; font-size: 12px; }
 .duration-note { margin: 12px 0 0; color: var(--muted); font-size: 12px; }
 .teacher-link { margin: 18px 0 0; font-size: 11px; }

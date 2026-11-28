@@ -15,16 +15,19 @@
         <p class="eyebrow">ASSESMENT DIGITAL · KELAS XI</p>
         <h1>Al-Qur'an &amp; Hadis</h1>
         <p class="start-copy">Pilih kelas dan nama yang sesuai. Jawaban akan dikirim ke Google Form.</p>
-        <label for="participant-class">Kelas</label>
-        <select id="participant-class">
-          <option value="">Pilih kelas</option>
-          <option value="XI.1">XI.1</option>
-          <option value="XI.2">XI.2</option>
-        </select>
-        <label for="participant-name">Nama lengkap</label>
-        <select id="participant-name" disabled>
-          <option value="">Pilih kelas terlebih dahulu</option>
-        </select>
+        <fieldset id="participant-class" class="selection-group">
+          <legend>Kelas</legend>
+          <div class="selection-list class-options">
+            <label class="selection-option"><input type="radio" name="participant-class" value="XI.1" /><span>XI.1</span></label>
+            <label class="selection-option"><input type="radio" name="participant-class" value="XI.2" /><span>XI.2</span></label>
+          </div>
+        </fieldset>
+        <fieldset id="participant-name" class="selection-group" disabled>
+          <legend>Nama lengkap</legend>
+          <div class="selection-list name-options">
+            <p class="selection-message">Pilih kelas terlebih dahulu.</p>
+          </div>
+        </fieldset>
         <p id="start-error" class="error" role="alert"></p>
         <button id="start-button" class="primary-button" type="button">Lanjut ke konfirmasi</button>
         <p class="duration-note">Waktu pengerjaan: <strong>75 menit</strong></p>

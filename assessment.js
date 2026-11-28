@@ -64,31 +64,52 @@
     return div.innerHTML.replace(/"/g, "&quot;").replace(/'/g, "&#39;");
   }
 
+  function selectedChoice(group) {
+    const selected = group.querySelector('input[type="radio"]:checked');
+    return selected ? selected.value : "";
+  }
+
+  function selectChoice(group, value) {
+    const choice = [...group.querySelectorAll('input[type="radio"]')]
+      .find(input => input.value === value);
+    if (choice) choice.checked = true;
+  }
+
+  function focusFirstChoice(group) {
+    const firstChoice = group.querySelector('input[type="radio"]');
+    if (firstChoice) firstChoice.focus();
+  }
+
   async function loadParticipantsForClass(klass, preferredName = "") {
     const requestId = ++participantLoadSequence;
     elements.startError.textContent = "";
     elements.name.disabled = true;
-    elements.name.innerHTML = `<option value="">${klass ? "Memuat daftar nama..." : "Pilih kelas terlebih dahulu"}</option>`;
+    const nameOptions = `<legend>Nama lengkap</legend><div class="selection-list name-options">`;
+    elements.name.innerHTML = `${nameOptions}<p class="selection-message">${klass ? "Memuat daftar nama..." : "Pilih kelas terlebih dahulu."}</p></div>`;
     if (!klass) return;
 
     try {
       const response = await fetch(`/api/monitoring?action=participants&class=${encodeURIComponent(klass)}`);
       const result = await response.json().catch(() => null);
-      if (requestId !== participantLoadSequence || klass !== elements.klass.value) return;
+      if (requestId !== participantLoadSequence || klass !== selectedChoice(elements.klass)) return;
       if (!response.ok || !Array.isArray(result)) {
         throw new Error(result && result.error ? result.error : "Daftar peserta tidak dapat dimuat.");
       }
-      elements.name.innerHTML = `<option value="">Pilih nama</option>${result.map(participant => `
-        <option value="${escapeHtml(participant.name)}">${escapeHtml(participant.name)}</option>
-      `).join("")}`;
+      const options = result.map(participant => `
+        <label class="selection-option">
+          <input type="radio" name="participant-name" value="${escapeHtml(participant.name)}" />
+          <span>${escapeHtml(participant.name)}</span>
+        </label>
+      `).join("");
+      elements.name.innerHTML = `${nameOptions}${options || '<p class="selection-message">Tidak ada peserta terdaftar untuk kelas ini.</p>'}</div>`;
       elements.name.disabled = result.length === 0;
       if (preferredName && result.some(participant => participant.name === preferredName)) {
-        elements.name.value = preferredName;
+        selectChoice(elements.name, preferredName);
       }
       elements.startError.textContent = result.length ? "" : "Tidak ada peserta terdaftar untuk kelas ini.";
     } catch (error) {
       if (requestId !== participantLoadSequence) return;
-      elements.name.innerHTML = `<option value="">Daftar nama tidak tersedia</option>`;
+      elements.name.innerHTML = `${nameOptions}<p class="selection-message">Daftar nama tidak tersedia.</p></div>`;
       elements.startError.textContent = error.message || "Daftar peserta tidak dapat dimuat.";
     }
   }
@@ -115,7 +136,7 @@
       state.name = saved.name;
       state.klass = saved.klass;
       state.savedDraftIdentity = { name: saved.name, klass: saved.klass };
-      elements.klass.value = saved.klass;
+      selectChoice(elements.klass, saved.klass);
       if (Array.isArray(saved.doubtfulQuestions)) {
         state.doubtfulQuestions = new Set(saved.doubtfulQuestions.map(Number).filter(Number.isInteger));
       }
@@ -138,8 +159,8 @@
   function saveProgress(showFeedback) {
     const currentQuestion = state.questions[state.currentQuestionIndex];
     localStorage.setItem(STORAGE_KEY, JSON.stringify({
-      name: elements.name.value.trim(),
-      klass: elements.klass.value,
+      name: selectedChoice(elements.name),
+      klass: selectedChoice(elements.klass),
       answers: state.answers,
       doubtfulQuestions: [...state.doubtfulQuestions],
       currentQuestionNumber: currentQuestion ? currentQuestion.number : 1,
@@ -450,8 +471,8 @@
 
   async function submitAnswers() {
     if (!state.data || state.submitting) return;
-    const participantName = state.name || elements.name.value;
-    const participantClass = state.klass || elements.klass.value;
+    const participantName = state.name || selectedChoice(elements.name);
+    const participantClass = state.klass || selectedChoice(elements.klass);
     if (!participantName || !participantClass) {
       elements.submitSummary.textContent = "Data nama dan kelas peserta tidak tersedia. Periksa kembali data peserta.";
       elements.dialog.showModal();
@@ -523,9 +544,9 @@
     state.timerId = null;
     state.savedDraftIdentity = null;
     state.heartbeatInFlight = false;
-    elements.name.innerHTML = `<option value="">Pilih kelas terlebih dahulu</option>`;
+    elements.name.innerHTML = `<legend>Nama lengkap</legend><div class="selection-list name-options"><p class="selection-message">Pilih kelas terlebih dahulu.</p></div>`;
     elements.name.disabled = true;
-    elements.klass.value = "";
+    elements.klass.querySelectorAll('input[type="radio"]').forEach(input => { input.checked = false; });
     elements.participantSummary.textContent = "Peserta";
     elements.timer.textContent = formatTimer(DEFAULT_DURATION_SECONDS);
     elements.timer.parentElement.classList.remove("danger");
@@ -572,24 +593,27 @@
   }
 
   elements.klass.addEventListener("change", () => {
-    const savedName = state.savedDraftIdentity && state.savedDraftIdentity.klass === elements.klass.value
+    const klass = selectedChoice(elements.klass);
+    const savedName = state.savedDraftIdentity && state.savedDraftIdentity.klass === klass
       ? state.savedDraftIdentity.name
       : "";
-    loadParticipantsForClass(elements.klass.value, savedName);
+    loadParticipantsForClass(klass, savedName);
   });
+
+  elements.name.addEventListener("change", () => { elements.startError.textContent = ""; });
 
   elements.startButton.disabled = true;
   elements.startButton.addEventListener("click", () => {
-    const klass = elements.klass.value;
-    const name = elements.name.value;
+    const klass = selectedChoice(elements.klass);
+    const name = selectedChoice(elements.name);
     if (!klass) {
       elements.startError.textContent = "Pilih kelas terlebih dahulu.";
-      elements.klass.focus();
+      focusFirstChoice(elements.klass);
       return;
     }
     if (!name) {
       elements.startError.textContent = "Pilih nama peserta terlebih dahulu.";
-      elements.name.focus();
+      focusFirstChoice(elements.name);
       return;
     }
     if (!state.data) return;
